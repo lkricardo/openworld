@@ -10,6 +10,8 @@ https://make.fun/bounty/best-open-world-game-20261224-0000
 
 A complete, original open-world adventure that plays offline in a desktop
 browser from its own static files. No network requests, no build step.
+One vale, eight landmarks, three quests — cross it on foot or on horseback,
+in daylight, at dusk, or in passing rain.
 
 ## Open the game
 
@@ -52,7 +54,9 @@ health, toasts, discovery popups and a win screen.
 - `game/index.html` — page shell
 - `game/src/world.js` — world definition: landmarks, roads, NPCs, quests, terrain scatter
 - `game/src/main.js` — game loop, movement, combat, quests, rendering, HUD, minimap, atmosphere
-- `main.ts` + `vendor/makefun-game.ts` — make.fun hand-in program and kit library
+- `main.ts` — hand-in program: Emberfall-specific completeness checks
+  (landmarks, screenshots, page shell), an `emberfall-manifest.json`
+  summary, then the dossier; `vendor/makefun-game.ts` is the kit library
 - `screenshots/` — real renders of the game (title, castle, lake rain, map)
 
 ## License

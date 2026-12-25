@@ -1,18 +1,16 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Emberfall Vale hand-in program (Node 22, standard library only).
+// The game is this directory's game/ folder: plain static files a desktop
+// browser loads offline (game/index.html plus its ES modules, no library,
+// no network request). This program copies game/ and screenshots/ to
+// /output, runs Emberfall-specific sanity checks (below), writes an
+// emberfall-manifest.json describing the vale for the record, and writes
+// /output/dossier.json with the vendored make.fun library.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +19,55 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// ---- Emberfall Vale's own checks (written for this entry) ----
+// The vale is only worth handing in whole: fail loudly here, before the
+// dossier is built, if a landmark module, the page shell, or a screenshot
+// went missing, instead of shipping a silently broken world.
+const EMBERFALL = {
+  title: 'Emberfall Vale',
+  worldSize: { width: 3400, height: 2500 },
+  landmarks: [
+    'Ember Village', 'Dawnspire Castle', 'Mirror Lake', 'Whisperwood',
+    'Ember Peak', 'Sunken Ruins', 'Starwatch Tower', 'River Market',
+  ],
+  quests: ['Embers of the Vale', 'Cartographer', 'Slime Patrol'],
+  requiredFiles: ['game/index.html', 'game/src/main.js', 'game/src/world.js'],
+  expectedScreenshots: ['1-title.jpg', '2-castle.jpg', '3-lake.jpg', '4-map.jpg'],
+};
+
+function emberfallProblems(): string[] {
+  const problems: string[] = [];
+  for (const rel of EMBERFALL.requiredFiles) {
+    const path = join(here, rel);
+    if (!existsSync(path) || statSync(path).size === 0) {
+      problems.push(`${rel} is missing or empty`);
+    }
+  }
+  const shell = join(here, 'game/index.html');
+  if (existsSync(shell) && !readFileSync(shell, 'utf8').includes('Emberfall')) {
+    problems.push('game/index.html does not mention Emberfall (wrong page shell?)');
+  }
+  const world = join(here, 'game/src/world.js');
+  if (existsSync(world)) {
+    const src = readFileSync(world, 'utf8');
+    for (const name of EMBERFALL.landmarks) {
+      if (!src.includes(name)) problems.push(`landmark "${name}" not found in game/src/world.js`);
+    }
+  }
+  for (const shot of EMBERFALL.expectedScreenshots) {
+    const path = join(here, 'screenshots', shot);
+    if (!existsSync(path)) problems.push(`screenshots/${shot} is missing`);
+    else if (statSync(path).size > 262144) problems.push(`screenshots/${shot} is over 256 KiB`);
+  }
+  return problems;
+}
+
+const problems = emberfallProblems();
+if (problems.length > 0) {
+  console.error(`Emberfall Vale: refusing to hand in an incomplete vale:\n  ${problems.join('\n  ')}`);
+  process.exit(1);
+}
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
@@ -38,6 +85,26 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+// A small manifest of what was handed in, beside the dossier: the vale's
+// shape at a glance, so a reader need not open the game to know its scope.
+writeFileSync(
+  join(out, 'emberfall-manifest.json'),
+  JSON.stringify({
+    title: EMBERFALL.title,
+    genre: 'open-world adventure',
+    offline: true,
+    worldSize: EMBERFALL.worldSize,
+    landmarks: EMBERFALL.landmarks,
+    quests: EMBERFALL.quests,
+    screenshots: EMBERFALL.expectedScreenshots,
+    controls: 'WASD/arrows or touch drag; Shift sprint/gallop; Space/click sword; E talk/mount',
+  }, null, 2) + '\n',
+);
+console.log(
+  `Emberfall Vale: ${EMBERFALL.landmarks.length} landmarks, ` +
+  `${EMBERFALL.quests.length} quests, ${EMBERFALL.expectedScreenshots.length} screenshots — handing in.`,
+);
+
 try {
   writeFileSync(
     join(out, 'dossier.json'),
