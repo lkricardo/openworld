@@ -38,6 +38,15 @@ addEventListener('pointerup', () => touch = null);
 canvas.addEventListener('click', () => { state.started = true; swing(); });
 
 function toast(msg) { state.toast = msg; state.toastT = 4; }
+// Quest progress in one line, reused by the HUD and the win check so the
+// numbers a player reads always match the numbers that end the game.
+function questProgress() {
+  return {
+    crystals: Math.min(state.crystals, 5),
+    landmarks: state.discovered.size,
+    slimes: Math.min(state.slimesDown, 6),
+  };
+}
 function swing() {
   if (player.swing > 0) return;
   player.swing = 0.32;
@@ -62,7 +71,8 @@ function interact() {
   toggleMount();
 }
 function checkWin(returned) {
-  if ((state.crystals >= 5 && returned) || (state.discovered.size >= 8 && state.slimesDown >= 6)) {
+  const q = questProgress();
+  if ((q.crystals >= 5 && returned) || (q.landmarks >= 8 && q.slimes >= 6)) {
     state.won = true; toast('🏆 Quest complete — Hero of Emberfall Vale!');
   }
 }
